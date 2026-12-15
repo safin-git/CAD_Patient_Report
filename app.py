@@ -1357,27 +1357,6 @@ def _ai_type(text):
         yield tok
         time.sleep(0.012)
 
-def _ai_compose(ctx, score, tier, src, question):
-    """Answer used when no language model is connected: the model's own numbers plus sentences quoted from the retrieved passages."""
-    lead = f"Your result is **{score}/100 ({tier})**, calculated by the trained model."
-    drv = sorted(ctx["drivers"].items(), key=lambda x: -x[1])[:3]
-    if drv: lead += " The main factors behind it are " + ", ".join(f"**{k}**" for k, _ in drv) + "."
-    if not src:
-        return lead + "\n\nI could not find a passage in the knowledge base that matches this question. Try rephrasing it, or add more documents to the knowledge folder."
-    terms = set(re.findall(r"[a-z]{4,}", " ".join([question, *ctx["drivers"], *(a[0] for a in ctx["abnormal"])]).lower()))
-    qt = set(re.findall(r"[a-z]{4,}", question.lower())) - _AI_STOP
-    pts = []
-    for i, p in enumerate(src[:4], 1):
-        clean = re.sub(r"[*_`>]", "", re.sub(r"^#+\s.*$", "", p["text"], flags=re.M))
-        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", clean)) if 35 <= len(s.strip()) <= 320]
-        if not sents: continue
-        W = lambda s: set(re.findall(r"[a-z]{4,}", s.lower()))
-        best = max(sents, key=lambda s: 3 * len(qt & W(s)) + len(terms & W(s)) - (len(s) > 200))
-        if all(best not in x for x in pts): pts.append(f"- {best} [{i}]")
-    if not pts: return lead + "\n\nThe matching passages are listed below."
-    return (lead + "\n\n**What the knowledge base says**\n\n" + "\n".join(pts[:3]) +
-            "\n\nNo language model is connected, so these points are quoted directly from your documents.")
-
 def _ai_sources(src):
     import html as _h
     if not src: return
@@ -1408,7 +1387,6 @@ def p_ask():
             st.exception(e)
 
 def _ask_body(d):
-    import os
     try:
         import rag
     except Exception as e:
@@ -1424,7 +1402,7 @@ def _ask_body(d):
     score, tier, c, _ = risk(d)
     ctx = rag.patient_context(d, score, tier, c, detect_scenario(values()), LAB, REF, FLAGLAB)
     n_chunks, n_docs = len(idx["docs"]), len({x["source"] for x in idx["docs"]})
-    mode_txt = "Language model connected" if os.environ.get("ANTHROPIC_API_KEY") else "Retrieval mode"
+    mode_txt = "Runs locally, no API"
     hero = st.empty(); _ai_hero(hero, n_chunks, n_docs, mode_txt, bool(hist))
     _ai_context(ctx, score, tier)
     if hist:
@@ -1473,11 +1451,11 @@ def _ask_body(d):
                 ph.markdown(_ai_think(3, sd), unsafe_allow_html=True)
                 r = rag.answer(idx, ctx, question)
                 ph.empty()
-                text = r["text"] if r["mode"] == "claude" else _ai_compose(ctx, score, tier, r["sources"], question)
+                text = r["text"]
                 if r["note"]: st.info(r["note"])
                 st.write_stream(_ai_type(text))
                 _ai_sources(r["sources"])
-                meta = f"{len(r['sources'])} sources · {'language model' if r['mode'] == 'claude' else 'retrieval only'} · {time.time() - t0:.1f}s"
+                meta = f"{len(r['sources'])} sources · local model · {time.time() - t0:.1f}s"
                 st.caption(meta)
             hist.append({"q": question, "text": text, "src": r["sources"], "meta": meta, "note": r["note"]})
 
