@@ -325,7 +325,7 @@ def answer(index, ctx, question="", k=12):
             return {**out(made[0] + "\n\nPlease confirm with a doctor.", made[1]), "mode": "api"}
     why = ""
     if llm_gateway.enabled() and intent != "about_model":
-        why = "AI answer not used: " + (llm_gateway.last_error or "no passages found, or the reply mentioned a medicine")
+        why = (llm_gateway.last_error or "The AI reply could not be shown for safety reasons.") + " Showing the app's own answer instead."
     text = _template(intent, ctx, question)
     bullets, used = [], []
     if intent not in ("top_factors", "about_model") and index["docs"]:
