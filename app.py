@@ -1402,7 +1402,8 @@ def _ask_body(d):
     score, tier, c, _ = risk(d)
     ctx = rag.patient_context(d, score, tier, c, detect_scenario(values()), LAB, REF, FLAGLAB)
     n_chunks, n_docs = len(idx["docs"]), len({x["source"] for x in idx["docs"]})
-    mode_txt = "Runs locally, no API"
+    import llm_gateway
+    mode_txt = "AI API connected" if llm_gateway.enabled() else "Runs locally, no API"
     hero = st.empty(); _ai_hero(hero, n_chunks, n_docs, mode_txt, bool(hist))
     _ai_context(ctx, score, tier)
     if hist:
@@ -1455,7 +1456,7 @@ def _ask_body(d):
                 if r["note"]: st.info(r["note"])
                 st.write_stream(_ai_type(text))
                 _ai_sources(r["sources"])
-                meta = f"{len(r['sources'])} sources · local model · {time.time() - t0:.1f}s"
+                meta = f"{len(r['sources'])} sources · {'AI API' if r['mode'] == 'api' else 'local model'} · {time.time() - t0:.1f}s"
                 st.caption(meta)
             hist.append({"q": question, "text": text, "src": r["sources"], "meta": meta, "note": r["note"]})
 
