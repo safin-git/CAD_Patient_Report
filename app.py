@@ -1403,7 +1403,10 @@ def _ask_body(d):
     ctx = rag.patient_context(d, score, tier, c, detect_scenario(values()), LAB, REF, FLAGLAB)
     n_chunks, n_docs = len(idx["docs"]), len({x["source"] for x in idx["docs"]})
     import llm_gateway
-    mode_txt = "AI API connected" if llm_gateway.enabled() else "Runs locally, no API"
+    def status():
+        if not llm_gateway.enabled(): return "AI not set up · local answers"
+        return {None: "AI set up · not tested yet", True: "AI working", False: "AI unavailable · local answers"}[llm_gateway.working]
+    mode_txt = status()
     hero = st.empty(); _ai_hero(hero, n_chunks, n_docs, mode_txt, bool(hist))
     _ai_context(ctx, score, tier)
     if hist:
@@ -1452,11 +1455,12 @@ def _ask_body(d):
                 ph.markdown(_ai_think(3, sd), unsafe_allow_html=True)
                 r = rag.answer(idx, ctx, question)
                 ph.empty()
+                _ai_hero(hero, n_chunks, n_docs, status(), True)
                 text = r["text"]
                 if r["note"]: st.info(r["note"])
                 st.write_stream(_ai_type(text))
                 _ai_sources(r["sources"])
-                meta = f"{len(r['sources'])} sources · {'AI API' if r['mode'] == 'api' else 'local model'} · {time.time() - t0:.1f}s"
+                meta = f"{len(r['sources'])} sources · {'Answered by AI' if r['mode'] == 'api' else 'Answered by the app'} · {time.time() - t0:.1f}s"
                 st.caption(meta)
             hist.append({"q": question, "text": text, "src": r["sources"], "meta": meta, "note": r["note"]})
 
