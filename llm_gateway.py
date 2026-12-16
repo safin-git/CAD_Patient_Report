@@ -3,6 +3,7 @@ Set LLM_API_KEY, LLM_MODEL and optionally LLM_BASE_URL as environment variables 
 import json, logging, os, re, urllib.request
 
 log = logging.getLogger("llm_gateway")
+last_error = ""  # short reason for the latest failure, shown in the chat
 
 
 def _cfg(name, default=""):
@@ -27,7 +28,10 @@ def redact(text):
 
 def chat(system, user, timeout=30):
     """Reply text, or None if not configured or the call fails, so the caller can fall back to the local answer."""
+    global last_error
+    last_error = ""
     if not enabled():
+        last_error = "LLM_API_KEY or LLM_MODEL not found in secrets"
         return None
     url = _cfg("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
     body = {"model": _cfg("LLM_MODEL"), "messages": [{"role": "system", "content": system},
@@ -38,5 +42,6 @@ def chat(system, user, timeout=30):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return (json.load(r)["choices"][0]["message"]["content"] or "").strip() or None
     except Exception as e:  # never log the prompt: it holds patient values
-        log.warning("LLM call failed: %s", type(e).__name__)
+        last_error = f"HTTP {e.code}" if hasattr(e, "code") else type(e).__name__
+        log.warning("LLM call failed: %s", last_error)
         return None
